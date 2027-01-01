@@ -1,0 +1,638 @@
+```html
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>J.A.R.V.I.S. AI</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#030712">
+    <style>
+        :root {
+            --bg-color: #030712;
+            --accent-idle: #991b1b;      /* Kutish holati: Qoraroq qizil */
+            --accent-listen: #f59e0b;    /* Eshitish holati: Tilla rang */
+            --accent-think: #dc2626;     /* O'ylash/Bajarish: Chuqur qizil */
+            --text-color: #e2e8f0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            overflow: hidden;
+            padding: 18px 16px 24px;
+            background-image: radial-gradient(circle at center, #111827 0%, #030712 75%);
+        }
+
+        .header {
+            text-align: center;
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            letter-spacing: 6px;
+            font-weight: 300;
+            color: #ef4444;
+            text-shadow: 0 0 15px rgba(220, 38, 38, 0.55);
+        }
+
+        .status-text {
+            margin-top: 6px;
+            font-size: 0.78rem;
+            letter-spacing: 2px;
+            color: #9ca3af;
+            text-transform: uppercase;
+            transition: color 0.3s ease;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .controls {
+            width: 100%;
+            max-width: 440px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .transcript-box {
+            min-height: 58px;
+            padding: 12px 16px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(220, 38, 38, 0.3);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            color: #f8fafc;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .text-input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 25px;
+            border: 1px solid rgba(220, 38, 38, 0.35);
+            background: rgba(15, 23, 42, 0.85);
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .text-input:focus {
+            border-color: #ef4444;
+            box-shadow: 0 0 10px rgba(220, 38, 38, 0.25);
+        }
+
+        .send-btn {
+            padding: 0 18px;
+            border-radius: 25px;
+            border: 1px solid #ef4444;
+            background: rgba(220, 38, 38, 0.16);
+            color: #fca5a5;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .send-btn:active {
+            transform: scale(0.96);
+        }
+
+        .mic-btn {
+            align-self: center;
+            padding: 14px 38px;
+            border-radius: 50px;
+            border: 1px solid #ef4444;
+            background: rgba(220, 38, 38, 0.14);
+            color: #fca5a5;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.25);
+        }
+
+        .mic-btn:active {
+            transform: scale(0.95);
+        }
+
+        .mic-btn.listening {
+            border-color: var(--accent-listen);
+            color: #fde68a;
+            background: rgba(245, 158, 11, 0.2);
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.45);
+            animation: pulseBtn 1.5s infinite;
+        }
+
+        .wake-btn {
+            align-self: center;
+            padding: 8px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            background: rgba(15, 23, 42, 0.7);
+            color: #fcd34d;
+            font-size: 0.78rem;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .wake-btn.active {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #f59e0b;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+            color: #fef3c7;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>J.A.R.V.I.S.</h1>
+        <div class="status-text" id="statusText">TAYYOR</div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="orbCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+        <div class="transcript-box" id="transcriptBox">
+            Salom! Gapirish uchun tugmani bosing yoki pastga yozing.
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="textInput" class="text-input" placeholder="Buyruq yoki savol yozing..." autocomplete="off">
+            <button id="sendBtn" class="send-btn">YUBORISH</button>
+        </div>
+
+        <button id="micBtn" class="mic-btn">GAPIRISH</button>
+        <button id="wakeBtn" class="wake-btn">JARVIS REJIMI: O'CHIQ</button>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 3D NUR NUQTALI SHAR (JARVIS ORB)
+        // ==========================================
+        const canvas = document.getElementById('orbCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let particles = [];
+        let scaleUnit = 1;
+        const particleCount = 460;
+
+        // Holatlar: 'idle' (kutish), 'listening' (eshitish), 'speaking' (javob berish)
+        let currentState = 'idle';
+        let angleY = 0;
+        let pulseTime = 0;
+
+        function resize() {
+            width = canvas.width = Math.min(window.innerWidth, 450);
+            height = canvas.height = Math.min(window.innerHeight * 0.52, 460);
+            scaleUnit = Math.min(width / 320, height / 360);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function triggerRandomAction() {
+            // Orb holati rang va to'lqin tezligi orqali o'zgaradi
+        }
+
+        // Sharsimon 3D nuqtalarni Fibonacci sfera bo'ylab tekis joylashtirish
+        function initParticles() {
+            particles = [];
+            const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+            for (let i = 0; i < particleCount; i++) {
+                const y = 1 - (i / (particleCount - 1)) * 2;
+                const radius = Math.sqrt(1 - y * y);
+                const theta = goldenAngle * i;
+                const x = Math.cos(theta) * radius;
+                const z = Math.sin(theta) * radius;
+
+                particles.push({
+                    baseX: x,
+                    baseY: y,
+                    baseZ: z,
+                    size: Math.random() * 1.6 + 1.0,
+                    offset: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        initParticles();
+
+        function getStateColor() {
+            if (currentState === 'listening') return { r: 245, g: 158, b: 11 }; // Tilla rang
+            if (currentState === 'speaking') return { r: 220, g: 38, b: 38 };   // Chuqur qizil
+            return { r: 153, g: 27, b: 27 };                                    // Qoraroq qizil
+        }
+
+        function rotatePoint(x, y, z, angle) {
+            const c = Math.cos(angle);
+            const s = Math.sin(angle);
+            return { x: x * c - z * s, y, z: z * c + x * s };
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const color = getStateColor();
+
+            pulseTime += currentState === 'speaking' ? 0.18 : (currentState === 'listening' ? 0.10 : 0.04);
+            angleY += currentState === 'speaking' ? 0.018 : (currentState === 'listening' ? 0.014 : 0.006);
+
+            // Fon nuri
+            const glowRadius = 155 * scaleUnit;
+            const gradient = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, glowRadius);
+            gradient.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, 0.28)`);
+            gradient.addColorStop(1, `rgba(${color.r}, ${color.g}, ${color.b}, 0)`);
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, glowRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            const projected = [];
+            const baseRadius = 105 * scaleUnit;
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                let wave = 1;
+                if (currentState === 'speaking') {
+                    wave = 1 + Math.sin(pulseTime * 1.4 + p.offset) * 0.16;
+                } else if (currentState === 'listening') {
+                    wave = 1 + Math.sin(pulseTime * 1.2 + p.baseY * 4) * 0.10;
+                } else {
+                    wave = 1 + Math.sin(pulseTime + p.offset) * 0.04;
+                }
+
+                const rot = rotatePoint(p.baseX * wave, p.baseY * wave, p.baseZ * wave, angleY);
+                const perspective = 360 / (360 - rot.z * baseRadius);
+
+                projected.push({
+                    x: centerX + rot.x * baseRadius * perspective,
+                    y: centerY + rot.y * baseRadius * perspective,
+                    z: rot.z,
+                    size: p.size * perspective,
+                    alpha: Math.max(0.2, Math.min(1, 0.35 + (rot.z + 1) * 0.45))
+                });
+            }
+
+            projected.sort((a, b) => a.z - b.z);
+
+            for (let i = 0; i < projected.length; i++) {
+                const pt = projected[i];
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${pt.alpha})`;
+                ctx.fill();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = function() {
+            animate();
+        };
+
+        // ==========================================
+        // 2. OVOZLI BOSHQARUV, GEMINI AI VA TTS
+        // ==========================================
+        const statusText = document.getElementById('statusText');
+        const transcriptBox = document.getElementById('transcriptBox');
+        const micBtn = document.getElementById('micBtn');
+        const wakeBtn = document.getElementById('wakeBtn');
+        const textInput = document.getElementById('textInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // API kalitini GitHub Pages'ga yuklaganda bu yerga qo'yishingiz mumkin
+        const apiKey = "";
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isListening = false;
+        let wakeMode = false;
+        let awaitingCommand = false;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'uz-UZ';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = () => {
+                isListening = true;
+                if (wakeMode && !awaitingCommand) {
+                    currentState = 'idle';
+                    statusText.textContent = '"JARVIS" DEB CHAQIRING...';
+                    statusText.style.color = '#f59e0b';
+                } else {
+                    currentState = 'listening';
+                    statusText.textContent = 'ESHITMOQDAMAN...';
+                    statusText.style.color = '#f59e0b';
+                }
+                micBtn.classList.add('listening');
+                micBtn.textContent = "TO'XTATISH";
+            };
+
+            recognition.onresult = (event) => {
+                const raw = event.results[0][0].transcript;
+                const lower = raw.toLowerCase();
+
+                if (wakeMode && !awaitingCommand) {
+                    // Wake word: "jarvis" so'zini tekshirish
+                    if (lower.includes('jarvis') || lower.includes('javis') || lower.includes('jarviz')) {
+                        const afterWake = lower.replace(/jarvis|javis|jarviz/gi, '').trim();
+                        if (afterWake.length > 2) {
+                            transcriptBox.textContent = `Siz: "${raw}"`;
+                            handleCommand(afterWake);
+                        } else {
+                            awaitingCommand = true;
+                            currentState = 'listening';
+                            speak("Eshitaman, nima qilay?");
+                        }
+                    }
+                    return;
+                }
+
+                awaitingCommand = false;
+                transcriptBox.textContent = `Siz: "${raw}"`;
+                handleCommand(lower);
+            };
+
+            recognition.onerror = (e) => {
+                if (wakeMode && e.error === 'no-speech') return;
+                if (!wakeMode) {
+                    resetUI();
+                    transcriptBox.textContent = "Ovoz eshitilmadi yoki mikrofon ruxsati berilmagan.";
+                }
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                if (wakeMode && currentState !== 'speaking') {
+                    setTimeout(() => {
+                        try { recognition.start(); } catch (err) {}
+                    }, 350);
+                } else if (currentState === 'listening') {
+                    resetUI();
+                }
+            };
+        }
+
+        wakeBtn.addEventListener('click', () => {
+            if (!recognition) {
+                transcriptBox.textContent = "Brauzeringiz ovozli kiritishni qo'llab-quvvatlamaydi.";
+                return;
+            }
+            wakeMode = !wakeMode;
+            awaitingCommand = false;
+            wakeBtn.classList.toggle('active', wakeMode);
+            wakeBtn.textContent = wakeMode ? 'JARVIS REJIMI: YOQILGAN' : "JARVIS REJIMI: O'CHIQ";
+            if (wakeMode) {
+                try { recognition.start(); } catch (e) {}
+            } else {
+                try { recognition.stop(); } catch (e) {}
+                resetUI();
+            }
+        });
+
+        function resetUI() {
+            currentState = 'idle';
+            statusText.textContent = wakeMode ? '"JARVIS" DEB CHAQIRING...' : 'TAYYOR';
+            statusText.style.color = wakeMode ? '#f59e0b' : '#9ca3af';
+            micBtn.classList.remove('listening');
+            micBtn.textContent = 'GAPIRISH';
+            if (wakeMode && recognition && !isListening) {
+                setTimeout(() => {
+                    try { recognition.start(); } catch (e) {}
+                }, 400);
+            }
+        }
+
+        function fallbackSpeak(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'uz-UZ';
+                utter.rate = 1;
+                utter.pitch = 1;
+                utter.onend = () => {
+                    resetUI();
+                };
+                utter.onerror = () => {
+                    resetUI();
+                };
+                window.speechSynthesis.speak(utter);
+            } else {
+                setTimeout(() => {
+                    resetUI();
+                }, 1500);
+            }
+        }
+
+        function speak(text) {
+            currentState = 'speaking';
+            statusText.textContent = 'JAVOB BERMOQDA...';
+            statusText.style.color = '#ef4444';
+            transcriptBox.textContent = `Jarvis: ${text}`;
+            fallbackSpeak(text);
+        }
+
+        async function callGeminiAI(prompt) {
+            currentState = 'speaking';
+            statusText.textContent = "O'YLAMOQDA...";
+            statusText.style.color = '#ef4444';
+            transcriptBox.textContent = "Jarvis o'ylamoqda...";
+
+            if (!apiKey) {
+                speak("Hozircha AI kaliti ulanmagan, lekin YouTube, SMS, qo'ng'iroq va ilovalarni ochish buyruqlarini bajarishim mumkin.");
+                return;
+            }
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: {
+                            parts: [{ text: "Sen Jarvis nomli aqlli, qisqa va lo'nda o'zbek tilida javob beradigan shaxsiy AI yordamchisan." }]
+                        }
+                    })
+                });
+                const data = await res.json();
+                const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Kechirasiz, javob ola olmadim.";
+                speak(reply.replace(/\*/g, '').slice(0, 300));
+            } catch (e) {
+                speak("Tarmoq bilan bog'lanishda xatolik yuz berdi.");
+            }
+        }
+
+        // Ilova va buyruqlarni bajarish
+        function openAndroidApp(appName, fallbackUrl) {
+            const schemes = {
+                whatsapp: 'whatsapp://send',
+                telegram: 'tg://resolve',
+                instagram: 'instagram://app',
+                tiktok: 'snssdk1233://',
+                maps: 'geo:0,0',
+                settings: 'intent:#Intent;action=android.settings.SETTINGS;end'
+            };
+            const target = schemes[appName] || fallbackUrl;
+            window.location.href = target;
+            if (fallbackUrl && target !== fallbackUrl) {
+                setTimeout(() => window.open(fallbackUrl, '_blank'), 1400);
+            }
+        }
+
+        function handleCommand(cmd) {
+            if (cmd.includes('mashina') || cmd.includes('hayda') || cmd.includes('ket')) {
+                triggerRandomAction('drive');
+            } else if (cmd.includes('yugur') || cmd.includes('tez')) {
+                triggerRandomAction('run');
+            } else {
+                triggerRandomAction();
+            }
+
+            // 1. YouTube
+            if (cmd.includes('youtube') || cmd.includes('yutub') || cmd.includes('musiqa') || cmd.includes("qo'shiq")) {
+                const query = cmd.replace(/youtube|yutub|ni och|och|qo'y|qoy|musiqa|qo'shiq|menga|da/gi, '').trim();
+                const searchUrl = query ? `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}` : 'https://www.youtube.com';
+                speak(query ? `YouTube'da ${query} qidirilmoqda` : "YouTube ochilmoqda");
+                setTimeout(() => window.open(searchUrl, '_blank'), 1200);
+                return;
+            }
+
+            // 2. Boshqa ilovalar
+            const appMap = [
+                { keys: ['telegram', 'tg'], name: 'telegram', url: 'https://t.me' },
+                { keys: ['whatsapp', 'vatsap'], name: 'whatsapp', url: 'https://web.whatsapp.com' },
+                { keys: ['instagram', 'insta'], name: 'instagram', url: 'https://www.instagram.com' },
+                { keys: ['tiktok', 'tik tok'], name: 'tiktok', url: 'https://www.tiktok.com' },
+                { keys: ['xarita', 'maps', 'karta'], name: 'maps', url: 'https://maps.google.com' },
+                { keys: ['sozlama', 'settings'], name: 'settings', url: '' }
+            ];
+            for (const app of appMap) {
+                if (app.keys.some(k => cmd.includes(k)) && (cmd.includes('och') || cmd.includes('kir') || cmd.includes('app'))) {
+                    speak(`${app.name} ochilmoqda`);
+                    setTimeout(() => openAndroidApp(app.name, app.url), 1000);
+                    return;
+                }
+            }
+
+            // 3. SMS
+            if (cmd.includes('sms') || cmd.includes('xabar')) {
+                const numMatch = cmd.match(/\+?\d[\d\s-]{6,}/);
+                const phone = numMatch ? numMatch[0].replace(/\s+/g, '') : '';
+                speak("SMS oynasi ochilmoqda");
+                setTimeout(() => { window.location.href = `sms:${phone}`; }, 1000);
+                return;
+            }
+
+            // 4. Qo'ng'iroq
+            if (cmd.includes("qo'ng'iroq") || cmd.includes('telefon qil') || cmd.includes('call')) {
+                const numMatch = cmd.match(/\+?\d[\d\s-]{6,}/);
+                const phone = numMatch ? numMatch[0].replace(/\s+/g, '') : '';
+                speak("Qo'ng'iroq oynasi ochilmoqda");
+                setTimeout(() => { window.location.href = `tel:${phone}`; }, 1000);
+                return;
+            }
+
+            // 5. Soat
+            if (cmd.includes('soat')) {
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                speak(`Hozir soat ${hh}:${mm}`);
+                return;
+            }
+
+            // 6. Oddiy savol-javoblar / AI
+            callGeminiAI(cmd);
+        }
+
+        // Tugmalarni ulash
+        micBtn.addEventListener('click', () => {
+            if (!recognition) {
+                transcriptBox.textContent = "Brauzeringiz ovozli kiritishni qo'llab-quvvatlamaydi.";
+                return;
+            }
+            if (isListening) {
+                recognition.stop();
+                resetUI();
+            } else {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    resetUI();
+                }
+            }
+        });
+
+        sendBtn.addEventListener('click', () => {
+            const val = textInput.value.trim();
+            if (!val) return;
+            transcriptBox.textContent = `Siz: "${val}"`;
+            textInput.value = '';
+            handleCommand(val.toLowerCase());
+        });
+
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendBtn.click();
+        });
+
+        // Service Worker'ni ro'yxatdan o'tkazish (PWABuilder va APK uchun)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+</body>
+</html>
+```
